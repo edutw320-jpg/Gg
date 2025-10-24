@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mini Rede Social (local)</title>
+<style>
+  :root{--accent:#2b6cb0;--bg:#0f1720;--card:#0b1220;--muted:#94a3b8}
+  *{box-sizing:border-box;font-family:Inter,Segoe UI,Arial;margin:0}
+  body{background:linear-gradient(180deg,#071021 0%, #071b2a 100%);color:#e6eef6;min-height:100vh;padding:12px}
+  header{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+  header h1{font-size:18px}
+  .container{display:grid;grid-template-columns:1fr 360px;gap:12px}
+  .card{background:rgba(255,255,255,0.03);padding:12px;border-radius:10px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+  .post-form textarea{width:100%;height:70px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;resize:none}
+  .row{display:flex;gap:8px;align-items:center}
+  button{background:var(--accent);border:none;padding:8px 10px;border-radius:8px;color:white;cursor:pointer}
+  .small{font-size:13px;color:var(--muted)}
+  .feed{display:flex;flex-direction:column;gap:10px}
+  .post{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px}
+  .post img, .post video{max-width:100%;border-radius:6px;margin-top:8px}
+  .actions{display:flex;gap:8px;margin-top:8px;align-items:center}
+  .sidebar{display:flex;flex-direction:column;gap:8px}
+  .users-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
+  .user-item{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px;background:rgba(255,255,255,0.01)}
+  .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#4fd1c5,#63b3ed);display:flex;align-items:center;justify-content:center;color:#072033;font-weight:bold}
+  .messages{display:flex;flex-direction:column;gap:8px;height:320px}
+  .chat-window{display:flex;flex-direction:column;gap:8px;height:260px;overflow:auto;padding:8px;background:rgba(255,255,255,0.01);border-radius:8px}
+  .bubble{max-width:75%;padding:8px;border-radius:10px}
+  .from-me{background:#1f6f8b;margin-left:auto}
+  .from-other{background:rgba(255,255,255,0.04)}
+  .meta{font-size:12px;color:var(--muted)}
+  .login-panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6)}
+  .login-card{width:320px;padding:16px;border-radius:10px;background:linear-gradient(180deg,#071426,#091a2a)}
+  input, select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;margin-top:8px}
+  .muted{color:var(--muted)}
+  @media (max-width:880px){.container{grid-template-columns:1fr;}.sidebar{order:2}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mini Rede Social — Código HTML (Local)</h1>
+  <div style="margin-left:auto" id="user-area"></div>
+</header>
+
+<div class="container">
+  <main>
+    <div class="card post-form" id="main-card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div>
+          <div class="small">Criar post</div>
+          <div id="current-user-name" class="muted"></div>
+        </div>
+        <div class="row"><button id="btn-logout" style="display:none">Sair</button></div>
+      </div>
+
+      <div style="margin-top:10px">
+        <textarea id="post-text" placeholder="Compartilhe algo..."></textarea>
+        <div class="row" style="margin-top:8px">
+          <input type="file" id="media-input" accept="image/*,video/*">
+          <button id="btn-post">Postar</button>
+        </div>
+        <div id="preview" class="small muted" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div><strong>Feed</strong><div class="small muted">Posts locais salvos no seu celular</div></div>
+        <div class="small muted" id="stats"></div>
+      </div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </main>
+
+  <aside class="sidebar">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>Usuários</strong><div class="small muted">Criar/Entrar</div></div>
+        <button id="btn-open-login">Entrar / Criar</button>
+      </div>
+      <div style="height:10px"></div>
+      <div class="users-list" id="users-list"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>Mensagens</strong><div class="small muted">Converse com outro usuário</div></div>
+        <div class="small muted" id="msg-status"></div>
+      </div>
+
+      <div style="height:8px"></div>
+
+      <select id="chat-select"><option value="">Escolha um contato</option></select>
+
+      <div class="messages">
+        <div class="chat-window" id="chat-window"></div>
+        <div class="row">
+          <input type="text" id="chat-input" placeholder="Digite uma mensagem..." />
+          <button id="btn-send">Enviar</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- login modal -->
+<div id="login-modal" class="login-panel" style="display:none">
+  <div class="login-card card">
+    <h3 id="login-title">Entrar / Criar conta</h3>
+    <div class="small muted" id="login-sub">Use nome e senha (local)</div>
+    <input id="login-name" placeholder="Nome de usuário" />
+    <input id="login-pass" placeholder="Senha" type="password" />
+    <div class="row" style="margin-top:8px">
+      <button id="btn-login-do">Entrar</button>
+      <button id="btn-register">Criar conta</button>
+    </div>
+    <div style="height:8px"></div>
+    <div class="small muted">Contas são salvas só no seu navegador (LocalStorage).</div>
+    <div style="height:6px"></div>
+    <div class="row" style="justify-content:flex-end"><button id="btn-close-login">Fechar</button></div>
+  </div>
+</div>
+
+<script>
+/*
+ Mini Rede Social (local) - tudo em LocalStorage para testar no celular
+ - Estruturas no localStorage:
+   users: { username: {name, pass, avatarColor, bio} }
+   currentUser: username
+   posts: [ {id, author, text, mediaType:'image'|'video'|null, mediaDataUrl, likes:[], comments:[{user,text}], createdAt}]
+   messages: { convoId: [ {from,to,text,ts} ] } where convoId = sorted "userA|userB"
+*/
+const $ = id => document.getElementById(id);
+
+function uid(len=8){ return Math.random().toString(36).slice(2,2+len) }
+
+function load(key, fallback){
+  try{ const raw = localStorage.getItem(key); return raw? JSON.parse(raw) : fallback }
+  catch(e){ return fallback }
+}
+function save(key, val){ localStorage.setItem(key, JSON.stringify(val)) }
+
+function init(){
+  if(!load('users', null)) save('users', {});
+  if(!load('posts', null)) save('posts', []);
+  if(!load('messages', null)) save('messages', {});
+  renderUsersList();
+  renderFeed();
+  refreshUI();
+}
+
+function refreshUI(){
+  const current = load('currentUser', null);
+  $('user-area').innerHTML = current ? `Logado: <strong>${current}</strong>` : '<span class="muted">Nenhum usuário</span>';
+  $('current-user-name').textContent = current ? current : 'Faça login para postar';
+  $('btn-logout').style.display = current ? 'inline-block' : 'none';
+  populateChatSelect();
+  $('stats').textContent = `${load('posts',[]).length} posts`;
+}
+
+// Users
+function renderUsersList(){
+  const users = load('users', {});
+  const el = $('users-list'); el.innerHTML='';
+  for(const u in users){
+    const item = document.createElement('div'); item.className='user-item';
+    item.innerHTML = `<div class="avatar">${u.slice(0,2).toUpperCase()}</div><div style="flex:1"><strong>${u}</strong><div class="small muted">${users[u].bio||''}</div></div><div><button onclick="switchTo('${u}')">Entrar</button></div>`;
+    el.appendChild(item);
+  }
+}
+
+// Login / Register
+$('btn-open-login').onclick = ()=> $('login-modal').style.display='flex';
+$('btn-close-login').onclick = ()=> $('login-modal').style.display='none';
+
+$('btn-register').onclick = ()=>{
+  const name = $('login-name').value.trim();
+  const pass = $('login-pass').value;
+  if(!name || !pass){ alert('Preencha nome e senha'); return; }
+  const users = load('users', {});
+  if(users[name]){ alert('Usuário já existe'); return; }
+  users[name] = {name, pass, avatarColor: '#' + Math.floor(Math.random()*16777215).toString(16), bio: ''};
+  save('users', users);
+  renderUsersList();
+  alert('Conta criada! Agora entre com o mesmo nome.');
+}
+
+$('btn-login-do').onclick = ()=>{
+  const name = $('login-name').value.trim();
+  const pass = $('login-pass').value;
+  const users = load('users', {});
+  if(!users[name] || users[name].pass !== pass){ alert('Usuário ou senha inválidos'); return; }
+  save('currentUser', name);
+  $('login-modal').style.display='none';
+  $('login-name').value=''; $('login-pass').value='';
+  refreshUI();
+}
+
+// quick switch via user list
+function switchTo(name){
+  save('currentUser', name);
+  refreshUI();
+}
+
+// logout
+$('btn-logout').onclick = ()=>{
+  localStorage.removeItem('currentUser'); refreshUI();
+}
+
+// Posting
+let currentMedia = null;
+$('media-input').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const type = file.type.startsWith('image/') ? 'image' : (file.type.startsWith('video/') ? 'video' : 'file');
+  const reader = new FileReader();
+  reader.onload = ()=> {
+    currentMedia = {type, dataUrl: reader.result};
+    $('preview').innerHTML = `Preview: ${type} — ${file.name}`;
+  }
+  reader.readAsDataURL(file);
+});
+
+$('btn-post').onclick = ()=>{
+  const user = load('currentUser', null);
+  if(!user){ alert('Faça login para postar'); return; }
+  const text = $('post-text').value.trim();
+  const posts = load('posts', []);
+  const p = { id: uid(10), author:user, text, mediaType: currentMedia ? currentMedia.type : null, mediaDataUrl: currentMedia ? currentMedia.dataUrl : null, likes:[], comments:[], createdAt: Date.now() }
+  posts.unshift(p);
+  save('posts', posts);
+  $('post-text').value=''; $('media-input').value=''; $('preview').innerHTML='';
+  currentMedia = null;
+  renderFeed();
+  refreshUI();
+}
+
+// Feed render
+function renderFeed(){
+  const posts = load('posts', []);
+  const el = $('feed'); el.innerHTML='';
+  if(posts.length===0){ el.innerHTML = '<div class="small muted">Sem posts ainda</div>'; return; }
+  for(const post of posts){
+    const div = document.createElement('div'); div.className='post';
+    div.innerHTML = `<div class="row" style="justify-content:space-between">
+      <div class="row"><div class="avatar">${post.author.slice(0,2).toUpperCase()}</div><div style="margin-left:8px"><strong>${post.author}</strong><div class="meta small muted">${new Date(post.createdAt).toLocaleString()}</div></div></div>
+      <div class="small muted">${post.likes.length} curtidas</div>
+    </div>
+    <div style="margin-top:8px">${escapeHtml(post.text||'')}</div>`;
+    if(post.mediaType==='image'){ const img = document.createElement('img'); img.src = post.mediaDataUrl; div.appendChild(img); }
+    if(post.mediaType==='video'){ const vid = document.createElement('video'); vid.src = post.mediaDataUrl; vid.controls=true; vid.style.maxHeight='320px'; div.appendChild(vid); }
+    const actions = document.createElement('div'); actions.className='actions';
+    const likeBtn = document.createElement('button'); likeBtn.textContent = isLiked(post)?'Descurtir':'Curtir'; likeBtn.onclick = ()=> toggleLike(post.id);
+    const commentBtn = document.createElement('button'); commentBtn.textContent = 'Comentar'; commentBtn.onclick = ()=> {
+      const txt = prompt('Seu comentário:'); if(txt) addComment(post.id, txt);
+    };
+    actions.appendChild(likeBtn); actions.appendChild(commentBtn);
+    div.appendChild(actions);
+
+    // comments
+    if(post.comments && post.comments.length){
+      const cm = document.createElement('div'); cm.className='small muted'; cm.style.marginTop='8px';
+      for(const c of post.comments) cm.innerHTML += `<div><strong>${c.user}</strong>: ${escapeHtml(c.text)}</div>`;
+      div.appendChild(cm);
+    }
+
+    el.appendChild(div);
+  }
+}
+
+function escapeHtml(s){ if(!s) return ''; return s.replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]) }
+
+function isLiked(post){ const u = load('currentUser', null); return u && post.likes.includes(u) }
+function toggleLike(postId){
+  const posts = load('posts', []);
+  const u = load('currentUser', null);
+  if(!u){ alert('Faça login para curtir'); return; }
+  const p = posts.find(x=>x.id===postId); if(!p) return;
+  const i = p.likes.indexOf(u);
+  if(i>=0) p.likes.splice(i,1); else p.likes.push(u);
+  save('posts', posts); renderFeed(); refreshUI();
+}
+function addComment(postId, text){
+  const posts = load('posts', []);
+  const u = load('currentUser', null);
+  if(!u){ alert('Faça login para comentar'); return; }
+  const p = posts.find(x=>x.id===postId);
+  if(!p) return;
+  p.comments.push({user:u,text:text,ts:Date.now()});
+  save('posts', posts); renderFeed();
+}
+
+// Messages
+function convoId(a,b){ return [a,b].sort().join('|') }
+function populateChatSelect(){
+  const sel = $('chat-select'); sel.innerHTML = '<option value="">Escolha um contato</option>';
+  const users = load('users', {});
+  const me = load('currentUser', null);
+  for(const u in users){
+    if(u===me) continue;
+    const opt = document.createElement('option'); opt.value = u; opt.text = u; sel.appendChild(opt);
+  }
+}
+$('chat-select').onchange = ()=> { renderChat(); }
+
+$('btn-send').onclick = ()=> {
+  const to = $('chat-select').value;
+  const text = $('chat-input').value.trim();
+  const from = load('currentUser', null);
+  if(!from){ alert('Faça login para enviar mensagem'); return; }
+  if(!to){ alert('Escolha um contato'); return; }
+  if(!text) return;
+  const mid = convoId(from,to);
+  const msgs = load('messages', {});
+  if(!msgs[mid]) msgs[mid] = [];
+  msgs[mid].push({from,to,text,ts:Date.now()});
+  save('messages', msgs);
+  $('chat-input').value='';
+  renderChat();
+}
+
+function renderChat(){
+  const to = $('chat-select').value;
+  const me = load('currentUser', null);
+  const win = $('chat-window'); win.innerHTML='';
+  if(!me){ win.innerHTML = '<div class="small muted">Faça login para ver mensagens</div>'; return; }
+  if(!to){ win.innerHTML = '<div class="small muted">Escolha um contato para conversar</div>'; return; }
+  const mid = convoId(me,to);
+  const msgs = load('messages', {});
+  const arr = msgs[mid] || [];
+  for(const m of arr){
+    const b = document.createElement('div'); b.className='bubble ' + (m.from===me ? 'from-me' : 'from-other');
+    b.style.marginTop='6px';
+    b.innerHTML = `<div style="font-size:13px">${escapeHtml(m.text)}</div><div class="meta small muted">${m.from} · ${new Date(m.ts).toLocaleTimeString()}</div>`;
+    win.appendChild(b);
+  }
+  win.scrollTop = win.scrollHeight;
+}
+
+// helpers
+$('btn-send').disabled = false;
+
+// initial load
+init();
+refreshUI();
+renderFeed();
+renderUsersList();
+renderChat();
+
+// small UX: allow creating a demo user quickly for testing
+(function ensureDemo(){
+  const users = load('users', {});
+  if(!users['edu']){ users['edu'] = {name:'edu',pass:'123',bio:'Usuário demo'}; save('users', users); renderUsersList(); }
+})();
+
+</script>
+</body>
+</html>
